@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Ledger — a night-market card duel</title>
+<style>
+  :root{
+    --ink:#f7ead2; --ink-dim:#cdbb96; --gold:#f2b64f; --gold2:#ffd98a;
+    --ember:#ff7a4d; --tide:#4fc3d9; --leaf:#8fd16a; --star:#c99aff;
+    --panel:rgba(24,16,38,.82); --panel2:rgba(38,24,58,.9); --line:rgba(242,182,79,.35);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:Georgia,'Times New Roman',serif; color:var(--ink); overflow:hidden;
+    background:
+      radial-gradient(1100px 520px at 50% -8%, rgba(255,166,66,.30), transparent 62%),
+      radial-gradient(800px 500px at 12% 110%, rgba(64,40,120,.55), transparent 60%),
+      radial-gradient(800px 500px at 88% 110%, rgba(20,80,90,.45), transparent 60%),
+      linear-gradient(180deg,#17102b 0%,#211336 46%,#120c22 100%);
+  }
+  /* hanging lanterns */
+  .lanterns{position:fixed; inset:0; pointer-events:none; overflow:hidden;}
+  .lantern{position:absolute; top:-14px; width:34px; height:44px; border-radius:50%/46%;
+    background:radial-gradient(circle at 50% 42%, #fff3cf 0 18%, #ffb84f 45%, #e2703a 78%, #9c3d24 100%);
+    box-shadow:0 0 26px 8px rgba(255,170,70,.45); opacity:.92; animation:sway 5.5s ease-in-out infinite alternate;}
+  .lantern::before{content:""; position:absolute; left:50%; top:-70px; width:2px; height:70px; background:rgba(0,0,0,.55);}
+  .lantern::after{content:""; position:absolute; left:50%; bottom:-13px; width:2px; height:13px; background:#c93b2e; box-shadow:0 4px 0 #c93b2e;}
+  .lantern.cool{background:radial-gradient(circle at 50% 42%, #eaffff 0 18%, #7fd8e8 45%, #2e8aa8 78%, #175a74 100%);
+    box-shadow:0 0 26px 8px rgba(90,200,230,.40);}
+  .lantern.rose{background:radial-gradient(circle at 50% 42%, #fff0f4 0 18%, #ff9db4 45%, #d84f74 78%, #8c2748 100%);
+    box-shadow:0 0 26px 8px rgba(255,130,165,.40);}
+  @keyframes sway{from{transform:rotate(-3.2deg)}to{transform:rotate(3.2deg)}}
+  .stars{position:fixed; inset:0; pointer-events:none;
+    background-image:radial-gradient(1.6px 1.6px at 8% 12%, #ffeec4 50%, transparent 51%),
+      radial-gradient(1.3px 1.3px at 22% 6%, #fff 50%, transparent 51%),
+      radial-gradient(1.8px 1.8px at 38% 16%, #ffe9b8 50%, transparent 51%),
+      radial-gradient(1.2px 1.2px at 57% 8%, #fff 50%, transparent 51%),
+      radial-gradient(1.6px 1.6px at 71% 14%, #ffeec4 50%, transparent 51%),
+      radial-gradient(1.3px 1.3px at 84% 7%, #fff 50%, transparent 51%),
+      radial-gradient(1.7px 1.7px at 94% 18%, #ffe9b8 50%, transparent 51%),
+      radial-gradient(1.2px 1.2px at 47% 24%, #fff 50%, transparent 51%);}
+  #app{position:relative; max-width:1260px; height:100vh; min-height:620px; margin:0 auto; padding:10px 18px 12px;
+    display:flex; flex-direction:column; gap:6px;}
+  header{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:2px 4px;}
+  .brand{display:flex; align-items:baseline; gap:12px;}
+  .brand h1{font-size:25px; letter-spacing:.14em; color:var(--gold2); text-shadow:0 2px 14px rgba(255,160,60,.55); font-variant:small-caps;}
+  .brand span{font-style:italic; color:var(--ink-dim); font-size:14px;}
+  .headbtns{display:flex; gap:8px;}
+  button{font-family:inherit; cursor:pointer; border:1px solid var(--line); color:var(--ink);
+    background:linear-gradient(180deg,rgba(84,54,26,.9),rgba(52,32,16,.95)); border-radius:10px;
+    padding:8px 16px; font-size:15px; letter-spacing:.04em; transition:transform .12s, box-shadow .12s, filter .12s;}
+  button:hover:not(:disabled){filter:brightness(1.18); transform:translateY(-1px); box-shadow:0 6px 16px rgba(0,0,0,.45);}
+  button:disabled{opacity:.42; cursor:default;}
+  button.primary{background:linear-gradient(180deg,#f6c25e,#d98a2b); color:#3a1f05; font-weight:bold; border-color:#ffe2a3;
+    box-shadow:0 4px 18px rgba(242,182,79,.45);}
+  .side{display:flex; align-items:center; gap:14px; background:var(--panel); border:1px solid var(--line);
+    border-radius:16px; padding:8px 16px; box-shadow:0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,220,160,.15);}
+  .avatar{width:56px; height:56px; flex:0 0 56px; border-radius:50%; display:grid; place-items:center; font-size:30px;
+    background:radial-gradient(circle at 50% 38%, #fff0c8, #f0a94e 55%, #9c4a24); border:2px solid var(--gold);
+    box-shadow:0 0 18px rgba(255,170,70,.55); color:#5a2c08;}
+  .avatar.you{background:radial-gradient(circle at 50% 38%, #e8fbff, #6fc7dd 55%, #1d5f7c); border-color:#9fe3f2;
+    box-shadow:0 0 18px rgba(90,200,230,.5); color:#08303f;}
+  .who{min-width:190px;}
+  .who .name{font-size:19px; color:var(--gold2); letter-spacing:.03em;}
+  .who .role{font-size:13px; font-style:italic; color:var(--ink-dim);}
+  .meters{display:flex; gap:18px; align-items:center; margin-left:auto;}
+  .meter{text-align:center; min-width:74px;}
+  .meter .lab{font-size:11px; letter-spacing:.18em; color:var(--ink-dim); text-transform:uppercase;}
+  .meter .val{font-size:24px; font-weight:bold; line-height:1.1;}
+  .meter.hp .val{color:#ff9d7a;} .meter.shield .val{color:#9fe3f2;} .meter.energy .val{color:var(--gold2);}
+  .hpbar{width:150px; height:10px; border-radius:6px; background:rgba(0,0,0,.55); border:1px solid rgba(255,220,160,.35); overflow:hidden; margin-top:3px;}
+  .hpbar i{display:block; height:100%; background:linear-gradient(90deg,#e2552e,#ffb84f); transition:width .45s ease;}
+  .pips{font-size:15px; letter-spacing:2px; color:var(--gold); min-height:18px;}
+  .hand{display:flex; justify-content:center; align-items:flex-end; gap:10px; min-height:104px; padding:2px 0;}
+  .hand.foe{min-height:96px; align-items:flex-start;}
+  .card{position:relative; width:128px; height:178px; border-radius:14px; padding:9px 10px 8px; flex:0 0 auto;
+    background:linear-gradient(165deg,#fff6df 0%,#f3dfae 55%,#e3c07e 100%); color:#3a2410;
+    border:2px solid #a97b2f; box-shadow:0 10px 22px rgba(0,0,0,.5), inset 0 0 0 4px rgba(255,252,240,.65), inset 0 0 0 6px rgba(169,123,47,.5);
+    display:flex; flex-direction:column; transition:transform .16s ease, box-shadow .16s ease;}
+  .card .top{display:flex; justify-content:space-between; align-items:flex-start;}
+  .cost{width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:18px; font-weight:bold; color:#fff8e6;
+    background:radial-gradient(circle at 38% 32%, #ffd98a, #d98a2b 70%); border:2px solid #8a5a14; box-shadow:0 2px 6px rgba(0,0,0,.35);}
+  .suit{font-size:24px; line-height:1;}
+  .card .art{height:58px; margin:4px 0 2px; border-radius:9px; display:grid; place-items:center; font-size:40px;
+    border:1px solid rgba(90,55,15,.45); color:#fff8e6; text-shadow:0 2px 8px rgba(0,0,0,.5);}
+  .card .cname{font-size:15.5px; font-weight:bold; text-align:center; line-height:1.12; min-height:34px; display:grid; place-items:center;}
+  .card .ctype{text-align:center; font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:#7a5518;}
+  .card .ctext{text-align:center; font-size:13.5px; line-height:1.25; margin-top:3px;}
+  .card .pow{position:absolute; right:8px; bottom:7px; font-size:21px; font-weight:bold;}
+  .card .key{position:absolute; left:8px; bottom:8px; font-size:11px; color:#8a6a30; border:1px solid rgba(122,85,24,.55);
+    border-radius:4px; padding:0 4px;}
+  .s-ember .suit,.s-ember .pow{color:#c7431d;} .s-ember .art{background:radial-gradient(circle at 50% 70%,#ffb84f,#e2552e 62%,#7c2410);}
+  .s-tide .suit,.s-tide .pow{color:#146b84;} .s-tide .art{background:radial-gradient(circle at 50% 30%,#a8ecf7,#2e9db8 62%,#0f4a63);}
+  .s-leaf .suit,.s-leaf .pow{color:#3f7a1e;} .s-leaf .art{background:radial-gradient(circle at 50% 35%,#d9f7ae,#6db83e 62%,#2c5c14);}
+  .s-star .suit,.s-star .pow{color:#6d3fb8;} .s-star .art{background:radial-gradient(circle at 50% 35%,#ecd9ff,#9a63dd 62%,#47206e);}
+  .hand.mine .card{cursor:pointer;}
+  .hand.mine .card.playable:hover{transform:translateY(-16px) rotate(-1deg); box-shadow:0 22px 34px rgba(0,0,0,.55),0 0 0 2px var(--gold),0 0 22px rgba(242,182,79,.65);}
+  .hand.mine .card.unplayable{filter:grayscale(.55) brightness(.72); cursor:not-allowed;}
+  .hand.mine .card.chainable{box-shadow:0 10px 22px rgba(0,0,0,.5),0 0 0 2px #ffe2a3,0 0 18px rgba(255,210,110,.8);}
+  .card.back{width:92px; height:128px; background:repeating-linear-gradient(45deg,#4a2456 0 10px,#3a1a46 10px 20px);
+    border-color:var(--gold); color:var(--gold2); display:grid; place-items:center; font-size:34px;
+    box-shadow:0 8px 18px rgba(0,0,0,.5), inset 0 0 0 5px rgba(242,182,79,.35);}
+  .hand.foe .card.back{margin:0 -6px; transform-origin:bottom center;}
+  .table{flex:1; display:grid; grid-template-columns:250px 1fr 250px; gap:14px; min-height:196px;}
+  .ledger{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px 14px; overflow:hidden;
+    box-shadow:0 10px 30px rgba(0,0,0,.45);}
+  .ledger h2{font-size:13px; letter-spacing:.24em; text-transform:uppercase; color:var(--gold); margin-bottom:8px; font-weight:normal;}
+  #log{list-style:none; font-size:14.5px; line-height:1.45; color:var(--ink);}
+  #log li{padding:2.5px 0; border-bottom:1px dotted rgba(242,182,79,.18);}
+  #log li.dim{color:var(--ink-dim); font-style:italic;}
+  #log b{color:var(--gold2);}
+  .centre{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    background:radial-gradient(520px 240px at 50% 50%, rgba(255,170,70,.16), transparent 70%);}
+  .turnline{font-size:21px; letter-spacing:.06em; color:var(--gold2); text-shadow:0 2px 12px rgba(255,160,60,.5); text-align:center;}
+  .chainline{font-size:15px; font-style:italic; color:var(--ink-dim); min-height:20px; text-align:center;}
+  .chainline b{color:#ffe2a3;}
+  .played{display:flex; gap:12px; min-height:120px; align-items:center; justify-content:center;}
+  .played .card{width:88px; height:122px; padding:6px 7px; animation:land .35s ease;}
+  .played .card .art{height:34px; font-size:24px; margin:2px 0;}
+  .played .card .cname{font-size:12px; min-height:26px;}
+  .played .card .ctext{display:none;} .played .card .key{display:none;}
+  .played .card .cost{width:23px;height:23px;font-size:14px;} .played .card .suit{font-size:17px;}
+  .played .card .pow{font-size:16px;}
+  .played .empty{color:var(--ink-dim); font-style:italic; font-size:15px; border:1.5px dashed rgba(242,182,79,.4);
+    border-radius:14px; padding:34px 30px;}
+  @keyframes land{from{transform:translateY(26px) scale(.85); opacity:0}to{transform:none; opacity:1}}
+  .controls{display:flex; flex-direction:column; gap:9px; align-items:stretch; justify-content:center;}
+  .controls button{padding:13px 16px; font-size:17px;}
+  .hint{font-size:13px; color:var(--ink-dim); text-align:center; line-height:1.5; font-style:italic;}
+  .floatnum{position:fixed; z-index:40; font-size:30px; font-weight:bold; pointer-events:none;
+    text-shadow:0 2px 10px rgba(0,0,0,.8); animation:floatup 1.15s ease-out forwards;}
+  @keyframes floatup{from{transform:translateY(0); opacity:1}to{transform:translateY(-64px); opacity:0}}
+  .shake{animation:shake .4s ease;}
+  @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+  .overlay{position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:22px;
+    background:radial-gradient(900px 560px at 50% 38%, rgba(255,166,66,.22), transparent 65%), rgba(10,6,22,.78);}
+  .overlay[hidden]{display:none;}
+  .sheet{max-width:760px; width:100%; text-align:center; background:var(--panel2); border:1.5px solid var(--gold);
+    border-radius:24px; padding:34px 44px 30px; box-shadow:0 30px 80px rgba(0,0,0,.7), 0 0 60px rgba(255,170,70,.25);}
+  .sheet .kicker{letter-spacing:.34em; text-transform:uppercase; font-size:12.5px; color:var(--gold);}
+  .sheet h2{font-size:56px; font-variant:small-caps; letter-spacing:.08em; color:var(--gold2); line-height:1.05;
+    text-shadow:0 4px 26px rgba(255,160,60,.65); margin:8px 0 4px;}
+  .sheet .sub{font-style:italic; color:var(--ink-dim); font-size:17px; margin-bottom:16px;}
+  .rules{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin:14px 0 18px; text-align:left;}
+  .rule{background:rgba(0,0,0,.32); border:1px solid var(--line); border-radius:14px; padding:12px 14px; font-size:14.5px; line-height:1.45;}
+  .rule b{color:var(--gold2); display:block; margin-bottom:4px; font-size:15.5px;}
+  .diffrow{display:flex; gap:10px; justify-content:center; margin-bottom:16px;}
+  .diffrow button[aria-pressed="true"]{background:linear-gradient(180deg,#f6c25e,#d98a2b); color:#3a1f05; font-weight:bold;}
+  .bigbtn{font-size:21px; padding:14px 42px; border-radius:14px;}
+  .sheet .fine{margin-top:14px; font-size:13px; color:var(--ink-dim); font-style:italic;}
+  .verdict{font-size:64px;}
+  .scoreline{font-size:20px; margin:6px 0 18px; color:var(--ink);}
+  .scoreline b{color:var(--gold2);}
+  @media (max-width:980px){ .table{grid-template-columns:1fr;} .ledger{display:none;} .card{width:104px;height:150px;} }
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<div class="lanterns" id="lanterns" aria-hidden="true"></div>
+
+<div id="app">
+  <header>
+    <div class="brand"><h1>Lantern Ledger</h1><span>a night-market card duel</span></div>
+    <div class="headbtns">
+      <button id="soundBtn" type="button">Sound: on</button>
+      <button id="helpBtn" type="button">How to play</button>
+      <button id="newBtn" type="button">New duel</button>
+    </div>
+  </header>
+
+  <section class="side" id="foeSide" aria-label="Opponent">
+    <div class="avatar" aria-hidden="true">✦</div>
+    <div class="who"><div class="name">Madame Vesper</div><div class="role">keeper of the night-market ledger</div></div>
+    <div class="meters">
+      <div class="meter"><div class="lab">Deck</div><div class="val" id="foeDeck">–</div></div>
+      <div class="meter shield"><div class="lab">Shield</div><div class="val" id="foeShield">0</div></div>
+      <div class="meter hp"><div class="lab">Life</div><div class="val" id="foeHp">20</div>
+        <div class="hpbar"><i id="foeHpBar" style="width:100%"></i></div></div>
+    </div>
+  </section>
+  <div class="hand foe" id="foeHand" aria-label="Opponent hand, face down"></div>
+
+  <main class="table">
+    <aside class="ledger"><h2>The Ledger</h2><ul id="log" aria-live="polite"></ul></aside>
+    <section class="centre">
+      <div class="turnline" id="turnLine">The market opens…</div>
+      <div class="played" id="played"><div class="empty">cards played this turn land here</div></div>
+      <div class="chainline" id="chainLine"></div>
+    </section>
+    <aside class="controls">
+      <button id="endBtn" class="primary" type="button">End turn ⏎</button>
+      <button id="concedeBtn" type="button">Concede</button>
+      <p class="hint">Click a card — or press 1–7 — to play it.<br>Same suit twice in a turn: <b>+2 chain bonus</b>.<br>Shield soaks damage before life does.</p>
+    </aside>
+  </main>
+
+  <div class="hand mine" id="myHand" aria-label="Your hand"></div>
+  <section class="side" id="mySide" aria-label="You">
+    <div class="avatar you" aria-hidden="true">☾</div>
+    <div class="who"><div class="name">You, the Challenger</div><div class="role" id="myRole">guest of the lantern market</div></div>
+    <div class="meters">
+      <div class="meter"><div class="lab">Deck</div><div class="val" id="myDeck">–</div></div>
+      <div class="meter shield"><div class="lab">Shield</div><div class="val" id="myShield">0</div></div>
+      <div class="meter energy"><div class="lab">Lanterns</div><div class="val" id="myEnergy">3</div>
+        <div class="pips" id="myPips"></div></div>
+      <div class="meter hp"><div class="lab">Life</div><div class="val" id="myHp">20</div>
+        <div class="hpbar"><i id="myHpBar" style="width:100%"></i></div></div>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="titleOverlay">
+  <div class="sheet">
+    <div class="kicker">✦ the night market presents ✦</div>
+    <h2>Lantern Ledger</h2>
+    <p class="sub">Out-play Madame Vesper, keeper of the ledger, before your lanterns gutter out.</p>
+    <div class="rules">
+      <div class="rule"><b>⚔ Strike &amp; guard</b>Both duelists start at <b>20 life</b>. Spend lanterns (energy) to play cards: strikes wound, guards raise shield, tricks bend the odds.</div>
+      <div class="rule"><b>✦ Chain the suits</b>Play two cards of the same suit — Ember, Tide, Leaf or Star — in one turn and the second gains a <b>+2 chain bonus</b>.</div>
+      <div class="rule"><b>☾ Win the ledger</b>Reduce Vesper to 0 life, or hold more life when the decks run dry. Your lanterns grow by one each round, up to six.</div>
+    </div>
+    <div class="diffrow" role="group" aria-label="Difficulty">
+      <button type="button" data-diff="casual" aria-pressed="false">Casual market</button>
+      <button type="button" data-diff="sharp" aria-pressed="true">Sharp ledger</button>
+      <button type="button" data-diff="ruthless" aria-pressed="false">Ruthless Vesper</button>
+    </div>
+    <button id="startBtn" class="primary bigbtn" type="button">Light the lanterns — begin</button>
+    <p class="fine">Mouse or keys 1–7 to play · Enter ends your turn · R starts a new duel · plays fully offline</p>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay" hidden>
+  <div class="sheet">
+    <div class="kicker" id="endKicker">the ledger is settled</div>
+    <div class="verdict" id="endIcon">🏮</div>
+    <h2 id="endTitle">Victory</h2>
+    <p class="sub" id="endText"></p>
+    <p class="scoreline" id="endScore"></p>
+    <button id="againBtn" class="primary bigbtn" type="button">Duel again</button>
+    <p class="fine">Press R for a fresh shuffle</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Lantern Ledger — an original offline card duel. No assets, no network. */
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let seed = (parseInt(params.get("seed") || "20261218", 10) >>> 0) || 1;
+function rnd(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const ri = n => Math.floor(rnd() * n);
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=ri(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+const SUITS = {
+  ember:{label:"Ember", glyph:"◆", art:"♨"},
+  tide:{label:"Tide", glyph:"≈", art:"≋"},
+  leaf:{label:"Leaf", glyph:"❦", art:"❧"},
+  star:{label:"Star", glyph:"★", art:"✦"},
+};
+/* name, suit, type, cost, power, text — every name and effect is original to this game */
+const POOL = [
+  ["Cinder Jab","ember","strike",1,3,"Deal 3 damage."],
+  ["Lantern Flare","ember","strike",2,5,"Deal 5 damage."],
+  ["Kiln Heart","ember","strike",3,7,"Deal 7 damage."],
+  ["Paper Screen","ember","guard",1,4,"Gain 4 shield."],
+  ["Ember Ward","ember","guard",2,7,"Gain 7 shield."],
+  ["Warm Tea","ember","trick",1,3,"Restore 3 life."],
+  ["Spark Trader","ember","trick",2,2,"Draw 2 cards."],
+  ["Tide Needle","tide","strike",1,3,"Deal 3 damage."],
+  ["Moonlit Current","tide","strike",2,5,"Deal 5 damage."],
+  ["Harbour Wave","tide","strike",4,9,"Deal 9 damage."],
+  ["Reed Curtain","tide","guard",1,4,"Gain 4 shield."],
+  ["Still Water","tide","guard",3,9,"Gain 9 shield."],
+  ["Ferry Song","tide","trick",1,3,"Restore 3 life."],
+  ["Tide Ledger","tide","trick",2,2,"Draw 2 cards."],
+  ["Thorn Token","leaf","strike",1,3,"Deal 3 damage."],
+  ["Bamboo Snap","leaf","strike",2,5,"Deal 5 damage."],
+  ["Old Pine","leaf","strike",3,7,"Deal 7 damage."],
+  ["Woven Mat","leaf","guard",1,4,"Gain 4 shield."],
+  ["Garden Wall","leaf","guard",2,7,"Gain 7 shield."],
+  ["Herb Bundle","leaf","trick",2,5,"Restore 5 life."],
+  ["Seed Merchant","leaf","trick",1,1,"Draw 1 card, gain 1 lantern."],
+  ["Star Pin","star","strike",1,3,"Deal 3 damage."],
+  ["Comet Verse","star","strike",3,8,"Deal 8 damage."],
+  ["Night Auction","star","strike",4,10,"Deal 10 damage."],
+  ["Veil of Sparks","star","guard",2,6,"Gain 6 shield."],
+  ["Astral Screen","star","guard",3,9,"Gain 9 shield."],
+  ["Wish Lantern","star","trick",2,4,"Restore 4 life."],
+  ["Fortune Slip","star","trick",1,1,"Draw 1 card, gain 1 lantern."],
+];
+let uid = 0;
+function buildDeck(){
+  const deck = [];
+  for(const [name,suit,type,cost,power,text] of POOL)
+    deck.push({id:++uid,name,suit,type,cost,power,text});
+  /* a second copy of the cheap staples keeps early turns lively */
+  for(const c of POOL.filter(c=>c[3]===1).slice(0,6))
+    deck.push({id:++uid,name:c[0],suit:c[1],type:c[2],cost:c[3],power:c[4],text:c[5]});
+  return shuffle(deck);
+}
+
+const DIFF = {
+  casual:{label:"Casual market", foeHp:18, foeSmart:.35, foeBonus:0},
+  sharp:{label:"Sharp ledger", foeHp:20, foeSmart:.75, foeBonus:0},
+  ruthless:{label:"Ruthless Vesper", foeHp:23, foeSmart:1, foeBonus:1},
+};
+let diff = "sharp", soundOn = true, audio = null;
+let S = null;
+
+function newDuel(){
+  const d = DIFF[diff];
+  S = { round:1, over:false, busy:false, lastSuit:null, chain:0, played:[],
+    me:{hp:20,maxHp:20,shield:0,energy:3,maxEnergy:3,deck:buildDeck(),hand:[],discard:0},
+    foe:{hp:d.foeHp,maxHp:d.foeHp,shield:0,energy:3,maxEnergy:3,deck:buildDeck(),hand:[],discard:0} };
+  draw(S.me,5); draw(S.foe,5);
+  $("log").innerHTML = "";
+  log("The market opens. <b>Madame Vesper</b> shuffles her ledger-deck.");
+  log("Your move — spend lanterns, chain suits, mind her shield.", true);
+  render();
+}
+function draw(who,n){
+  for(let i=0;i<n;i++){
+    if(!who.deck.length) return false;
+    if(who.hand.length < 8) who.hand.push(who.deck.pop());
+    else who.discard++;
+  }
+  return true;
+}
+function log(html, dim){
+  const li = document.createElement("li");
+  if(dim) li.className = "dim";
+  li.innerHTML = html;
+  const box = $("log"); box.prepend(li);
+  while(box.children.length > 9) box.lastChild.remove();
+}
+function beep(freq, dur, type){
+  if(!soundOn) return;
+  try{
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(.12, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + (dur || .18));
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + (dur || .18));
+  }catch(e){ /* sound is decoration only */ }
+}
+function floatNum(anchorId, text, color){
+  const r = $(anchorId).getBoundingClientRect(), el = document.createElement("div");
+  el.className = "floatnum"; el.textContent = text; el.style.color = color;
+  el.style.left = (r.left + r.width/2 - 20) + "px"; el.style.top = (r.top + 6) + "px";
+  document.body.appendChild(el); setTimeout(()=>el.remove(), 1200);
+}
+function hurt(who, amount, anchorId){
+  const soaked = Math.min(who.shield, amount);
+  who.shield -= soaked; who.hp = Math.max(0, who.hp - (amount - soaked));
+  floatNum(anchorId, "−" + amount, soaked === amount ? "#9fe3f2" : "#ff9d7a");
+  const side = $(anchorId); side.classList.remove("shake"); void side.offsetWidth; side.classList.add("shake");
+  return soaked;
+}
+function applyCard(who, rival, card, chained, whoName, anchorSelf, anchorRival){
+  const bonus = chained ? 2 : 0, p = card.power + bonus;
+  const tag = chained ? " <b>(chain +2!)</b>" : "";
+  if(card.type === "strike"){
+    const soaked = hurt(rival, p, anchorRival);
+    log(whoName + " plays <b>" + card.name + "</b> — " + p + " damage" +
+        (soaked ? ", " + soaked + " soaked by shield" : "") + "." + tag);
+    beep(chained ? 660 : 440, .16, "triangle");
+  } else if(card.type === "guard"){
+    who.shield += p; floatNum(anchorSelf, "🛡 +" + p, "#9fe3f2");
+    log(whoName + " plays <b>" + card.name + "</b> — +" + p + " shield." + tag);
+    beep(330, .2, "sine");
+  } else if(/Restore/.test(card.text)){
+    const healed = Math.min(p, who.maxHp - who.hp); who.hp += healed;
+    floatNum(anchorSelf, "♥ +" + healed, "#8fd16a");
+    log(whoName + " plays <b>" + card.name + "</b> — restore " + healed + " life." + tag);
+    beep(523, .22, "sine");
+  } else if(/Draw 2/.test(card.text)){
+    draw(who, 2 + (chained ? 1 : 0));
+    log(whoName + " plays <b>" + card.name + "</b> — draws " + (2 + (chained ? 1 : 0)) + " cards." + tag);
+    beep(587, .18, "sine");
+  } else {
+    draw(who, 1); who.energy = Math.min(9, who.energy + 1 + (chained ? 1 : 0));
+    log(whoName + " plays <b>" + card.name + "</b> — draws 1, +" + (1 + (chained ? 1 : 0)) + " lantern." + tag);
+    beep(587, .18, "sine");
+  }
+}
+function checkEnd(){
+  if(S.over) return true;
+  const dry = !S.me.deck.length && !S.foe.deck.length && !S.me.hand.length && !S.foe.hand.length;
+  if(S.foe.hp <= 0) return finish(true, "Madame Vesper closes the ledger with a bow. Every lantern in the market flares in your honour.");
+  if(S.me.hp <= 0) return finish(false, "Your last lantern gutters out. Vesper inks your name into the ledger — come back tomorrow night.");
+  if(dry){
+    if(S.me.hp > S.foe.hp) return finish(true, "The decks run dry and your life total stands taller. The ledger is yours.");
+    if(S.me.hp < S.foe.hp) return finish(false, "The decks run dry with Vesper ahead on life. The ledger keeps its keeper.");
+    return finish(true, "Dead even when the decks run dry — Vesper laughs and awards the ledger to the challenger.");
+  }
+  return false;
+}
+function finish(won, text){
+  S.over = true; render();
+  $("endIcon").textContent = won ? "🏮" : "☾";
+  $("endTitle").textContent = won ? "Victory" : "Defeat";
+  $("endKicker").textContent = won ? "the ledger changes hands" : "the ledger is settled";
+  $("endText").textContent = text;
+  $("endScore").innerHTML = "Final life — You <b>" + S.me.hp + "</b> · Madame Vesper <b>" + S.foe.hp +
+    "</b> · settled in round <b>" + S.round + "</b> (" + DIFF[diff].label + ")";
+  $("endOverlay").hidden = false;
+  beep(won ? 784 : 196, .5, "triangle");
+  if(won) setTimeout(()=>beep(1046,.45,"triangle"), 220);
+  return true;
+}
+function playMine(index){
+  if(!S || S.over || S.busy) return;
+  const card = S.me.hand[index];
+  if(!card || card.cost > S.me.energy) { beep(160,.12,"square"); return; }
+  S.me.hand.splice(index,1); S.me.energy -= card.cost; S.me.discard++;
+  const chained = S.lastSuit === card.suit;
+  S.chain = chained ? S.chain + 1 : 0; S.lastSuit = card.suit;
+  S.played.push(card);
+  applyCard(S.me, S.foe, card, chained, "You", "mySide", "foeSide");
+  render(); checkEnd();
+}
+function foeChoose(){
+  const d = DIFF[diff], affordable = S.foe.hand.filter(c=>c.cost<=S.foe.energy);
+  if(!affordable.length) return null;
+  if(rnd() > d.foeSmart) return affordable[ri(affordable.length)];
+  const score = c => {
+    let v = c.power + (S.lastSuit===c.suit ? 2 : 0) - c.cost*.6;
+    if(c.type==="strike" && c.power >= S.me.hp + S.me.shield) v += 100;
+    if(c.type==="guard" && S.foe.hp <= 8) v += 4;
+    if(/Restore/.test(c.text)) v = S.foe.hp <= 10 ? v + 3 : v - 3;
+    if(/Draw/.test(c.text) && S.foe.hand.length <= 3) v += 2.5;
+    return v;
+  };
+  return affordable.sort((a,b)=>score(b)-score(a))[0];
+}
+function endTurn(){
+  if(!S || S.over || S.busy) return;
+  S.busy = true; S.played = []; S.lastSuit = null; S.chain = 0;
+  log("— Vesper's turn —", true); render();
+  const step = () => {
+    if(checkEnd()){ S.busy=false; render(); return; }
+    const card = foeChoose();
+    if(card){
+      S.foe.hand.splice(S.foe.hand.indexOf(card),1);
+      S.foe.energy -= card.cost; S.foe.discard++;
+      const chained = S.lastSuit === card.suit;
+      S.chain = chained ? S.chain + 1 : 0; S.lastSuit = card.suit;
+      S.played.push(card);
+      applyCard(S.foe, S.me, card, chained, "Vesper", "foeSide", "mySide");
+      render();
+      if(!checkEnd()) setTimeout(step, 780); else { S.busy=false; render(); }
+      return;
+    }
+    /* next round */
+    S.round++;
+    for(const who of [S.me, S.foe]){
+      who.maxEnergy = Math.min(6, who.maxEnergy + 1);
+      who.energy = who.maxEnergy + (who===S.foe ? DIFF[diff].foeBonus : 0);
+      who.shield = Math.floor(who.shield / 2);
+      draw(who, 1);
+    }
+    S.played = []; S.lastSuit = null; S.chain = 0; S.busy = false;
+    log("Round <b>" + S.round + "</b> — lanterns relit, shields half-faded, one card drawn each.", true);
+    render(); checkEnd();
+  };
+  setTimeout(step, 650);
+}
+function cardEl(card, index, mine){
+  const el = document.createElement("div");
+  const suit = SUITS[card.suit];
+  el.className = "card s-" + card.suit;
+  if(mine){
+    const playable = !S.busy && !S.over && card.cost <= S.me.energy;
+    el.classList.add(playable ? "playable" : "unplayable");
+    if(playable && S.lastSuit === card.suit) el.classList.add("chainable");
+    el.title = card.name + " — " + card.text + (S.lastSuit===card.suit ? " Chain bonus +2 if played now!" : "");
+    el.setAttribute("role","button"); el.setAttribute("tabindex","0");
+    el.setAttribute("aria-label", card.name + ", cost " + card.cost + ", " + card.text);
+    el.addEventListener("click", ()=>playMine(index));
+    el.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); playMine(index); }});
+  }
+  el.innerHTML =
+    '<div class="top"><div class="cost">' + card.cost + '</div><div class="suit">' + suit.glyph + '</div></div>' +
+    '<div class="art">' + suit.art + '</div>' +
+    '<div class="cname">' + card.name + '</div>' +
+    '<div class="ctype">' + suit.label + ' · ' + card.type + '</div>' +
+    '<div class="ctext">' + card.text + '</div>' +
+    (mine ? '<div class="key">' + (index+1) + '</div>' : '') +
+    '<div class="pow">' + card.power + '</div>';
+  return el;
+}
+function render(){
+  if(!S) return;
+  $("foeHp").textContent = S.foe.hp; $("myHp").textContent = S.me.hp;
+  $("foeHpBar").style.width = (100*S.foe.hp/S.foe.maxHp) + "%";
+  $("myHpBar").style.width = (100*S.me.hp/S.me.maxHp) + "%";
+  $("foeShield").textContent = S.foe.shield; $("myShield").textContent = S.me.shield;
+  $("foeDeck").textContent = S.foe.deck.length; $("myDeck").textContent = S.me.deck.length;
+  $("myEnergy").textContent = S.me.energy + " / " + S.me.maxEnergy;
+  $("myPips").textContent = "●".repeat(Math.min(S.me.energy,9)) + "○".repeat(Math.max(0,S.me.maxEnergy-S.me.energy));
+  const foeHand = $("foeHand"); foeHand.innerHTML = "";
+  S.foe.hand.forEach((c,i)=>{
+    const b = document.createElement("div"); b.className = "card back"; b.textContent = "🏮";
+    b.style.transform = "rotate(" + ((i-(S.foe.hand.length-1)/2)*4) + "deg) translateY(" + Math.abs(i-(S.foe.hand.length-1)/2)*4 + "px)";
+    foeHand.appendChild(b);
+  });
+  const myHand = $("myHand"); myHand.innerHTML = "";
+  S.me.hand.forEach((c,i)=>myHand.appendChild(cardEl(c,i,true)));
+  if(!S.me.hand.length) myHand.innerHTML = '<p class="hint">Your hand is empty — end the turn to draw.</p>';
+  const played = $("played"); played.innerHTML = "";
+  if(S.played.length) S.played.forEach(c=>played.appendChild(cardEl(c,0,false)));
+  else played.innerHTML = '<div class="empty">cards played this turn land here</div>';
+  $("turnLine").textContent = S.over ? "The ledger is settled."
+    : S.busy ? "Madame Vesper considers her ledger…"
+    : "Round " + S.round + " — your move, challenger";
+  $("chainLine").innerHTML = (!S.over && S.lastSuit)
+    ? "Chain lit: play another <b>" + SUITS[S.lastSuit].label + "</b> card for <b>+2</b>" + (S.chain? " (chain ×"+(S.chain+1)+")" : "")
+    : "Tip: two cards of one suit in a turn chain for +2.";
+  $("endBtn").disabled = S.busy || S.over;
+  $("concedeBtn").disabled = S.over;
+}
+/* decorative lanterns */
+(function(){
+  const box = $("lanterns"), kinds = ["","cool","rose",""];
+  for(let i=0;i<11;i++){
+    const l = document.createElement("div");
+    l.className = "lantern " + kinds[i%4];
+    l.style.left = (2 + i*9.4) + "%";
+    l.style.transform = "scale(" + (.75 + (i%3)*.22) + ")";
+    l.style.animationDelay = (i*.45) + "s";
+    box.appendChild(l);
+  }
+})();
+/* controls */
+document.querySelectorAll("[data-diff]").forEach(b=>b.addEventListener("click",()=>{
+  diff = b.dataset.diff;
+  document.querySelectorAll("[data-diff]").forEach(x=>x.setAttribute("aria-pressed", x===b ? "true" : "false"));
+  beep(660,.12);
+}));
+$("startBtn").addEventListener("click",()=>{ $("titleOverlay").hidden = true; $("endOverlay").hidden = true; newDuel(); beep(784,.25,"triangle"); });
+$("againBtn").addEventListener("click",()=>{ $("endOverlay").hidden = true; newDuel(); });
+$("newBtn").addEventListener("click",()=>{ $("titleOverlay").hidden = false; $("endOverlay").hidden = true; });
+$("helpBtn").addEventListener("click",()=>{ $("titleOverlay").hidden = false; });
+$("endBtn").addEventListener("click", endTurn);
+$("concedeBtn").addEventListener("click",()=>{ if(S && !S.over) finish(false,"You bow and concede the ledger. Vesper pours you a cup of warm tea anyway."); });
+$("soundBtn").addEventListener("click",e=>{ soundOn = !soundOn; e.target.textContent = "Sound: " + (soundOn?"on":"off"); if(soundOn) beep(660,.12); });
+document.addEventListener("keydown",e=>{
+  if(e.key >= "1" && e.key <= "7") playMine(parseInt(e.key,10)-1);
+  else if(e.key === "Enter" && $("titleOverlay").hidden && $("endOverlay").hidden) endTurn();
+  else if(e.key.toLowerCase() === "r" && $("titleOverlay").hidden){ $("endOverlay").hidden = true; newDuel(); }
+});
+/* deterministic states for screenshots: ?shot=title|play|win|loss&seed=N renders the real game */
+(function boot(){
+  const shot = params.get("shot");
+  newDuel();
+  if(shot === "play" || shot === "win" || shot === "loss"){
+    $("titleOverlay").hidden = true;
+    /* a believable mid-duel: some rounds in, shields up, a chain lit */
+    S.round = 4; S.me.hp = 14; S.foe.hp = 11; S.me.shield = 4; S.foe.shield = 6;
+    S.me.maxEnergy = 5; S.me.energy = 3; S.foe.maxEnergy = 5;
+    S.me.hand = S.me.deck.splice(0,5); S.foe.hand = S.foe.deck.splice(0,4);
+    const ember = S.me.hand.find(c=>c.suit==="ember");
+    S.lastSuit = ember ? "ember" : S.me.hand[0].suit;
+    S.played = [S.me.deck.pop()];
+    log("You play <b>" + S.played[0].name + "</b> — the market gasps.");
+    log("Round <b>4</b> — lanterns relit, shields half-faded.", true);
+    render();
+    if(shot === "win"){ S.foe.hp = 0; finish(true,"Madame Vesper closes the ledger with a bow. Every lantern in the market flares in your honour."); }
+    if(shot === "loss"){ S.me.hp = 0; S.foe.hp = 9; finish(false,"Your last lantern gutters out. Vesper inks your name into the ledger — come back tomorrow night."); }
+  }
+})();
+</script>
+</body>
+</html>
